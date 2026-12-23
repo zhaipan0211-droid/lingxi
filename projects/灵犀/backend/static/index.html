@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>灵犀 · 临时验收页</title>
+<style>
+  body { font-family: -apple-system, "PingFang SC", sans-serif; margin: 0; background: #f6f7fb; color: #222; }
+  header { background: #4b5bd6; color: #fff; padding: 14px 18px; }
+  header h1 { margin: 0; font-size: 18px; }
+  main { max-width: 720px; margin: 0 auto; padding: 16px; }
+  .card { background: #fff; border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  textarea { width: 100%; box-sizing: border-box; border: 1px solid #ccd; border-radius: 8px; padding: 10px; font-size: 15px; min-height: 64px; }
+  button { background: #4b5bd6; color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; font-size: 15px; cursor: pointer; margin-top: 8px; }
+  button:disabled { background: #9aa3e0; }
+  .task { border-left: 4px solid #4b5bd6; padding: 8px 12px; margin-bottom: 8px; background: #fff; border-radius: 6px; }
+  .status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #eef; }
+  .status.parsed { background: #d9f2e0; color: #1a7f37; }
+  .status.failed { background: #fde2e2; color: #b02a2a; }
+  .muted { color: #888; font-size: 12px; }
+  .intent { margin-top: 4px; font-size: 14px; }
+</style>
+</head>
+<body>
+<header><h1>灵犀 · 临时验收页（阶段 2-1，正式前端做好后废弃）</h1></header>
+<main>
+  <div class="card">
+    <div>输入一句话指令，点「下发指令」：</div>
+    <textarea id="input" placeholder="例如：搜索一部热门电影并播放相关视频"></textarea>
+    <button id="send">下发指令</button>
+    <button id="voice" style="background:#7c4dff">🎙 按住说话</button>
+    <div class="muted" id="msg"></div>
+  </div>
+  <div class="card">
+    <div style="margin-bottom:8px;font-weight:600">任务列表（每 1.5 秒自动刷新）</div>
+    <div id="list"></div>
+  </div>
+</main>
+<script>
+const STATUS_CN = { pending: "待解析", parsing: "解析中", parsed: "已解析", executing: "执行中", done: "已完成", failed: "失败" };
+const ACTION_CN = { search_movie: "搜索电影并播放", join_meeting: "加入腾讯会议", create_meeting: "创建腾讯会议", unknown: "未知指令" };
+
+async function refresh() {
+  const res = await fetch("/api/v1/tasks?limit=20");
+  const data = await res.json();
+  const list = document.getElementById("list");
+  if (!data.items || data.items.length === 0) {
+    list.innerHTML = '<div class="muted">还没有任务</div>';
+    return;
+  }
+  list.innerHTML = data.items.map(t => {
+    const intent = t.intent
+      ? `<div class="intent">系统理解：<b>${ACTION_CN[t.intent.action] || t.intent.action}</b>${t.intent.summary ? "（" + t.intent.summary + "）" : ""}${t.intent.params && t.intent.params.meeting_code ? " · 会议号 " + t.intent.params.meeting_code : ""}</div>`
+      : (t.error_code ? `<div class="intent">解析失败：${t.error_code}</div>` : "");
+    const note = t.result_note ? `<div class="intent">结果：${t.result_note}</div>` : "";
+    const stopBtn = t.status === "executing"
+      ? `<button data-stop="${t.id}" style="margin-top:6px;padding:4px 10px;font-size:12px;background:#c0392b">紧急停止</button>`
+      : "";
+    return `<div class="task">
+      <span class="status ${t.status}">${STATUS_CN[t.status] || t.status}</span>
+      <span class="muted">${t.created_at}</span>
+      <div>${t.instruction_digest}</div>
+      ${intent}
+      ${note}
+      ${stopBtn}
+    </div>`;
+  }).join("");
+  list.querySelectorAll("button[data-stop]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      await fetch(`/api/v1/tasks/${btn.dataset.stop}/stop`, { method: "POST" });
+      refresh();
+    });
+  });
+}
+
+document.getElementById("send").addEventListener("click", async () => {
+  const input = document.getElementById("input");
+  const msg = document.getElementById("msg");
+  const text = input.value.trim();
+  if (!text) { msg.textContent = "先输入一句话"; return; }
+  const res = await fetch("/api/v1/tasks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ instruction: text }),
+  });
+  const data = await res.json();
+  if (data.error) { msg.textContent = "下发失败：" + data.error.message; return; }
+  msg.textContent = "已下发，任务号 " + data.id;
+  input.value = "";
+  refresh();
+});
+
+refresh();
+setInterval(refresh, 1500);
+
+// ===== 语音输入（按住说话，松开转写并自动下发）=====
+let recorder = null, recChunks = [], recStream = null;
+const voiceBtn = document.getElementById("voice");
+
+async function startRec() {
+  try {
+    recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    document.getElementById("msg").textContent = "麦克风打不开：请用 https 打开本页，并允许麦克风（iPhone 需先装证书，见《照着做清单》）";
+    return;
+  }
+  recChunks = [];
+  recorder = new MediaRecorder(recStream);
+  recorder.ondataavailable = e => recChunks.push(e.data);
+  recorder.onstop = async () => {
+    recStream.getTracks().forEach(t => t.stop());
+    const blob = new Blob(recChunks, { type: recorder.mimeType || "audio/webm" });
+    voiceBtn.textContent = "🎙 转写中…";
+    const fd = new FormData();
+    fd.append("file", blob, "voice." + (blob.type.includes("mp4") ? "m4a" : "webm"));
+    try {
+      const res = await fetch("/api/v1/transcribe", { method: "POST", body: fd });
+      const data = await res.json();
+      if (data.error) { document.getElementById("msg").textContent = "转写失败：" + data.error.message; return; }
+      document.getElementById("input").value = data.text;
+      document.getElementById("msg").textContent = "听写完成，自动下发：" + data.text;
+      document.getElementById("send").click();
+    } catch (e) {
+      document.getElementById("msg").textContent = "转写服务连不上";
+    }
+    voiceBtn.textContent = "🎙 按住说话";
+  };
+  recorder.start();
+  voiceBtn.textContent = "● 松开结束";
+}
+voiceBtn.addEventListener("mousedown", startRec);
+voiceBtn.addEventListener("touchstart", e => { e.preventDefault(); startRec(); });
+function stopRec() { if (recorder && recorder.state === "recording") recorder.stop(); }
+voiceBtn.addEventListener("mouseup", stopRec);
+voiceBtn.addEventListener("mouseleave", stopRec);
+voiceBtn.addEventListener("touchend", e => { e.preventDefault(); stopRec(); });
+</script>
+</body>
+</html>

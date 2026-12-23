@@ -1,0 +1,113 @@
+verify.sh 自检  2026-12-23 16:50:05  产品：灵犀（~/Downloads/灵犀/projects/灵犀）
+
+================ 1. mock 自动化测试 ================
+....................................................                     [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/starlette/testclient.py:40
+  ~/Downloads/灵犀/projects/灵犀/backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+app/main.py:19
+  ~/Downloads/灵犀/projects/灵犀/backend/app/main.py:19: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+.venv/lib/python3.12/site-packages/fastapi/applications.py:4495
+  ~/Downloads/灵犀/projects/灵犀/backend/.venv/lib/python3.12/site-packages/fastapi/applications.py:4495: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+52 passed, 3 warnings in 0.44s
+
+ RUN  v4.1.12 ~/Downloads/灵犀/projects/灵犀/frontend
+
+
+ Test Files  3 passed (3)
+      Tests  19 passed (19)
+   Start at  16:50:06
+   Duration  935ms (transform 111ms, setup 0ms, import 588ms, tests 228ms, environment 827ms)
+
+结果：通过（52/52）；前端测试通过
+
+================ 2. 真实模型冒烟记录（docs/evidence/<阶段>/冒烟记录.md，须由冒烟脚本写入，格式见通用手册第十节） ================
+有：docs/evidence/阶段3-2/冒烟记录.md，模型 DeepSeek / deepseek-chat，3 次真实调用，最近一次 2026-12-23 16:48:46
+结果：有记录（DeepSeek / deepseek-chat，3 次，最近 2026-12-23 16:48:46）
+
+================ 3. 密钥排除（扫描整个仓库会进 git 的文件，以及本产品的构建产物） ================
+通过：没有 .env 文件被 git 跟踪。
+通过：会进仓库的文件中未发现密钥样式字符串。
+通过：构建产物 projects/灵犀/frontend/.next 未发现密钥样式字符串。
+通过：projects/灵犀/backend/.env 中 MODEL_API_KEY 的值未出现在任何跟踪文件或构建产物中。
+结果：通过
+
+================ 4. 数据重启恢复（verify.sh 自己起服务、写随机标记、杀进程、再起、读回；钩子 scripts/restart-check.sh 只提供 start/write/read/stop） ================
+通过：起服务（PID 78182）→ 写入随机标记 → 杀掉 → 再起（PID 78222）→ 按 ID 7cb2320d88e6493f995f83b1ea88e48f 读回，标记一致。
+结果：通过（进程 78182→78222，随机标记读回一致）
+
+================ 5. 前端类型检查 / Lint / 生产构建 ================
+
+> lingxi-web@0.1.0 lint
+> eslint .
+
+
+> lingxi-web@0.1.0 build
+> next build
+
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 50ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 318ms
+  Running TypeScript ...
+  Finished TypeScript in 1352ms ...
+  Collecting page data using 6 workers ...
+  Generating static pages using 6 workers (0/4) ...
+  Generating static pages using 6 workers (1/4) 
+  Generating static pages using 6 workers (2/4) 
+  Generating static pages using 6 workers (3/4) 
+✓ Generating static pages using 6 workers (4/4) in 85ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /icon.svg
+└ ƒ /tasks/[id]
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+结果：通过
+
+================ 6. 文件齐全与位置（AGENTS.md 第 7 节的产出清单；根目录不放产品文件；前面阶段有没有被跳过） ================
+通过：根目录没有放错位置的文件。
+有：docs/阶段文档/前端适配声明.md
+有：docs/阶段文档/阶段3-2技术开发文档.md
+有：docs/项目状态.md
+有：README.md
+有：docs/evidence/阶段3-2/照着做清单.md
+有：docs/evidence/阶段3-2/是否表.md
+有：docs/evidence/阶段3-2/ 下 18 张截图
+通过：前面阶段（阶段0 阶段1 阶段2-1 阶段3-0 阶段3-1）的产物都在。
+结果：通过
+
+================ 汇总（抄进是否表的就是这六行） ================
+是否表第 2 项  mock 测试：      通过（52/52）；前端测试通过
+是否表第 3 项  真实模型冒烟：   有记录（DeepSeek / deepseek-chat，3 次，最近 2026-12-23 16:48:46）
+是否表第 4 项  前端检查与构建： 通过
+是否表第 5 项  密钥排除：       通过
+是否表第 6 项  重启后数据恢复： 通过（进程 78182→78222，随机标记读回一致）
+是否表第 10 项 文件齐全与位置： 通过
+总判定：六项全部通过或不适用。
