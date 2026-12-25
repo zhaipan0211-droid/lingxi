@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/lingxi-logo.svg" width="112" alt="灵犀的 logo">
+<img src="assets/lingxi-icon.svg" width="148" height="148" alt="灵犀的 logo">
 
 # 灵犀
 
